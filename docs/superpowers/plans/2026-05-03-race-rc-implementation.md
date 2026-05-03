@@ -38,7 +38,7 @@
 - Create: `README.md`
 - Create: all directories listed in the file map
 
-- [ ] **Step 1: Create directory structure**
+- [x] **Step 1: Create directory structure**
 
 ```bash
 cd /Users/ibraheenfarooq/Uni/AI/Final-Project
@@ -47,14 +47,14 @@ mkdir -p data/raw data/processed \
          vectorizers src ui/components notebooks tests
 ```
 
-- [ ] **Step 2: Move existing data to data/raw/**
+- [x] **Step 2: Move existing data to data/raw/**
 
 ```bash
 mv data/train.csv data/raw/train.csv
 rm -f data/dev.csv data/test.csv   # identical to train.csv — not needed
 ```
 
-- [ ] **Step 3: Create requirements.txt**
+- [x] **Step 3: Create requirements.txt**
 
 ```
 streamlit>=1.28.0
@@ -69,7 +69,7 @@ plotly>=5.17.0
 pytest>=7.4.0
 ```
 
-- [ ] **Step 4: Install dependencies**
+- [x] **Step 4: Install dependencies**
 
 ```bash
 pip3 install -r requirements.txt
@@ -77,13 +77,13 @@ pip3 install -r requirements.txt
 
 Expected: all packages install without error.
 
-- [ ] **Step 5: Create empty __init__.py files so src is importable**
+- [x] **Step 5: Create empty __init__.py files so src is importable**
 
 ```bash
 touch src/__init__.py tests/__init__.py ui/__init__.py ui/components/__init__.py
 ```
 
-- [ ] **Step 6: Create README.md**
+- [x] **Step 6: Create README.md**
 
 ```markdown
 # RACE Reading Comprehension & Quiz Generation System
@@ -110,7 +110,7 @@ streamlit run ui/app.py
 pytest tests/ -v
 ```
 
-- [ ] **Step 7: Initialise git and commit scaffold**
+- [x] **Step 7: Initialise git and commit scaffold**
 
 ```bash
 git init

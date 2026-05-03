@@ -1,0 +1,25 @@
+# Data and model artifacts — too large for git
+data/raw/
+data/processed/
+models/
+vectorizers/
+*.csv
+*.npz
+*.pkl
+*.bin
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.DS_Store
+
+# Notebooks checkpoints
+notebooks/.ipynb_checkpoints/
+
+# Virtual envs
+venv/
+.venv/
+
+# PDFs (large binary docs)
+*.pdf
