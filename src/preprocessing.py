@@ -1,5 +1,6 @@
 import re
 import os
+import pathlib
 import numpy as np
 import pandas as pd
 import scipy.sparse as sp
@@ -7,9 +8,10 @@ import joblib
 from sklearn.model_selection import train_test_split
 from sklearn.feature_extraction.text import CountVectorizer, TfidfVectorizer
 
-DATA_PATH      = "data/raw/train.csv"
-PROCESSED_DIR  = "data/processed"
-VECTORIZER_DIR = "vectorizers"
+_PROJECT_ROOT  = pathlib.Path(__file__).parent.parent
+DATA_PATH      = str(_PROJECT_ROOT / "data" / "raw" / "train.csv")
+PROCESSED_DIR  = str(_PROJECT_ROOT / "data" / "processed")
+VECTORIZER_DIR = str(_PROJECT_ROOT / "vectorizers")
 
 
 def load_and_split(data_path=DATA_PATH):
@@ -39,9 +41,11 @@ def expand_to_verification(df):
 
 
 def clean_text(text):
+    if text is None or (isinstance(text, float) and text != text):
+        return ""
     text = str(text).lower()
-    text = re.sub(r"[^\w\s]", " ", text)
-    text = re.sub(r"\d+", " ", text)
+    text = re.sub(r"[^\w\s]", " ", text)   # strip punctuation first
+    text = re.sub(r"\d+", " ", text)        # then strip digits
     return re.sub(r"\s+", " ", text).strip()
 
 
@@ -101,15 +105,20 @@ def run_preprocessing():
     joblib.dump(tfidf_vec, f"{VECTORIZER_DIR}/tfidf_vectorizer.pkl")
 
     print("Transforming splits...")
+    X_train_ohe = None
     for name, texts in [("train", train_texts), ("val", val_texts), ("test", test_texts)]:
-        sp.save_npz(f"{PROCESSED_DIR}/X_{name}_ohe.npz",   ohe_vec.transform(texts))
-        sp.save_npz(f"{PROCESSED_DIR}/X_{name}_tfidf.npz", tfidf_vec.transform(texts))
+        X_ohe   = ohe_vec.transform(texts)
+        X_tfidf = tfidf_vec.transform(texts)
+        sp.save_npz(f"{PROCESSED_DIR}/X_{name}_ohe.npz",   X_ohe)
+        sp.save_npz(f"{PROCESSED_DIR}/X_{name}_tfidf.npz", X_tfidf)
+        if name == "train":
+            X_train_ohe = X_ohe
 
     np.save(f"{PROCESSED_DIR}/y_train.npy", train_exp["label"].values)
     np.save(f"{PROCESSED_DIR}/y_val.npy",   val_exp["label"].values)
     np.save(f"{PROCESSED_DIR}/y_test.npy",  test_exp["label"].values)
 
-    print(f"Done. Train shape: {sp.load_npz(PROCESSED_DIR+'/X_train_ohe.npz').shape}")
+    print(f"Done. Train shape: {X_train_ohe.shape}")
 
 
 if __name__ == "__main__":

@@ -48,12 +48,17 @@ def test_build_combined_text_contains_all_parts():
     assert result.count("the dog ran fast") == 2
 
 def test_fit_vectorizers_shapes():
+    import scipy.sparse as sp_module
     texts = ["hello world foo bar", "bar baz qux quux", "hello bar baz"]
     ohe, tfidf = fit_vectorizers(texts)
     X_ohe = ohe.transform(texts)
     X_tfidf = tfidf.transform(texts)
     assert X_ohe.shape[0] == 3
     assert X_tfidf.shape[0] == 3
+    assert X_ohe.shape[1] > 0,   "OHE vocabulary should be non-empty"
+    assert X_tfidf.shape[1] > 0, "TF-IDF vocabulary should be non-empty"
+    assert sp_module.issparse(X_ohe),   "OHE output should be sparse"
+    assert sp_module.issparse(X_tfidf), "TF-IDF output should be sparse"
 
 def test_fit_vectorizers_ohe_is_binary():
     texts = ["hello hello hello world", "world world foo"]
@@ -62,11 +67,11 @@ def test_fit_vectorizers_ohe_is_binary():
     assert X.max() == 1.0
     assert X.min() == 0.0
 
-def test_fit_vectorizers_no_leakage():
+def test_fit_vectorizers_oov_tokens_are_ignored():
     train_texts = ["hello world foo"]
-    test_texts = ["hello NEWWORD"]
+    oov_texts   = ["newtoken only"]
     ohe, tfidf = fit_vectorizers(train_texts)
-    vocab_before = set(ohe.vocabulary_.keys())
-    ohe.transform(test_texts)
-    vocab_after = set(ohe.vocabulary_.keys())
-    assert vocab_before == vocab_after
+    X_ohe   = ohe.transform(oov_texts)
+    X_tfidf = tfidf.transform(oov_texts)
+    assert X_ohe.nnz == 0,   "OHE should produce all-zero row for OOV input"
+    assert X_tfidf.nnz == 0, "TF-IDF should produce all-zero row for OOV input"
