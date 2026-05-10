@@ -1,0 +1,261 @@
+import os
+import re
+import json
+import numpy as np
+import pandas as pd
+import joblib
+import pathlib
+from collections import Counter
+from sklearn.linear_model import LogisticRegression, Ridge
+from sklearn.metrics.pairwise import cosine_similarity as _cos_sim
+
+_PROJECT_ROOT  = pathlib.Path(__file__).parent.parent
+MODEL_B_DIR    = str(_PROJECT_ROOT / "models" / "model_b" / "traditional")
+PROCESSED_DIR  = str(_PROJECT_ROOT / "data" / "processed")
+VECTORIZER_DIR = str(_PROJECT_ROOT / "vectorizers")
+
+_STOP = frozenset([
+    "a", "an", "the", "is", "are", "was", "were", "be", "been", "being",
+    "have", "has", "had", "do", "does", "did", "will", "would", "could",
+    "should", "may", "might", "shall", "can", "in", "on", "at", "to",
+    "for", "of", "with", "by", "from", "up", "about", "into", "through",
+    "during", "before", "after", "above", "below", "between", "each",
+    "but", "and", "or", "not", "so", "if", "this", "that", "these",
+    "those", "it", "its", "i", "he", "she", "they", "we", "you",
+    "over", "under", "then", "than", "also", "just", "more", "when",
+])
+
+
+# ---------------------------------------------------------------------------
+# Shared text utilities
+# ---------------------------------------------------------------------------
+
+def _tokenize(text):
+    tokens = re.sub(r"[^a-z0-9 ]", " ", str(text).lower()).split()
+    return [t for t in tokens if t not in _STOP and len(t) > 1]
+
+
+def _split_sentences(text):
+    return [s.strip() for s in re.split(r"(?<=[.!?])\s+", text) if len(s.strip()) > 10]
+
+
+# ---------------------------------------------------------------------------
+# Distractor ranker — feature engineering
+# ---------------------------------------------------------------------------
+
+def _extract_candidates(article):
+    """Return unigram, bigram, and named-entity candidates from article."""
+    tokens = _tokenize(article)
+    freq = Counter(tokens)
+    unigrams = list(freq.keys())
+    bigrams = [f"{tokens[i]} {tokens[i + 1]}" for i in range(len(tokens) - 1)]
+    bigrams_ok = list(set(bigrams))  # freq>=1: keep all unique bigrams
+
+    # Named entities: runs of 2-3 consecutive capitalised words in raw text
+    named = []
+    words = article.split()
+    i = 0
+    while i < len(words):
+        w = re.sub(r"[^a-zA-Z]", "", words[i])
+        if w and w[0].isupper() and len(w) > 2 and w.lower() not in _STOP:
+            run = [w]
+            j = i + 1
+            while j < len(words) and j - i < 3:
+                nxt = re.sub(r"[^a-zA-Z]", "", words[j])
+                if nxt and nxt[0].isupper() and len(nxt) > 1 and nxt.lower() not in _STOP:
+                    run.append(nxt)
+                    j += 1
+                else:
+                    break
+            if len(run) >= 2:
+                named.append(" ".join(run).lower())
+        i += 1
+
+    return list(set(unigrams + bigrams_ok + named))
+
+
+def _char_bigram_jaccard(s1, s2):
+    def bigrams(s):
+        s = s.lower().replace(" ", "")
+        return set(s[i:i + 2] for i in range(len(s) - 1)) if len(s) >= 2 else set()
+
+    a, b = bigrams(s1), bigrams(s2)
+    if not a and not b:
+        return 0.0
+    return len(a & b) / len(a | b)
+
+
+def _passage_freq(candidate, article_tokens):
+    cand_tokens = candidate.lower().split()
+    if not cand_tokens:
+        return 0.0
+    total = len(article_tokens) + 1
+    return sum(article_tokens.count(t) for t in cand_tokens) / (len(cand_tokens) * total)
+
+
+def build_candidate_features(candidates, correct_answer, article, ohe_vec):
+    """Build (N, 4) feature matrix for distractor candidates."""
+    from src.preprocessing import clean_text
+    ans_vec = ohe_vec.transform([clean_text(correct_answer)])
+    art_tokens = _tokenize(article)
+    ans_len = max(len(correct_answer), 1)
+    rows = []
+    for cand in candidates:
+        cand_vec = ohe_vec.transform([clean_text(cand)])
+        cos_sim = float(_cos_sim(cand_vec, ans_vec)[0, 0])
+        char_sim = _char_bigram_jaccard(cand, correct_answer)
+        freq = _passage_freq(cand, art_tokens)
+        len_ratio = len(cand) / ans_len
+        rows.append([cos_sim, char_sim, freq, len_ratio])
+    return np.array(rows, dtype=np.float32)
+
+
+def build_distractor_training_data(df, ohe_vec, max_rows=5000, random_state=42):
+    """Build (X, y) for distractor ranker from original RACE rows."""
+    rng = np.random.default_rng(random_state)
+    sample = df.sample(min(max_rows, len(df)), random_state=random_state)
+    X_parts, y_parts = [], []
+
+    for _, row in sample.iterrows():
+        article = str(row["article"])
+        answer_col = row["answer"]
+        correct = str(row[answer_col])
+        wrong_opts = [str(row[c]) for c in ["A", "B", "C", "D"] if c != answer_col]
+
+        candidates = _extract_candidates(article)
+        candidates = [c for c in candidates if c.lower() != correct.lower()]
+        if not candidates:
+            continue
+
+        n_neg = min(len(wrong_opts) * 4, len(candidates))
+        neg_idx = rng.choice(len(candidates), size=n_neg, replace=False)
+        neg_cands = [candidates[i] for i in neg_idx]
+
+        all_cands = wrong_opts + neg_cands
+        labels = [1] * len(wrong_opts) + [0] * len(neg_cands)
+        feats = build_candidate_features(all_cands, correct, article, ohe_vec)
+        X_parts.append(feats)
+        y_parts.append(np.array(labels, dtype=np.int32))
+
+    if not X_parts:
+        return np.zeros((0, 4), dtype=np.float32), np.zeros(0, dtype=np.int32)
+    return np.vstack(X_parts), np.concatenate(y_parts)
+
+
+def train_distractor_ranker(X, y):
+    lr = LogisticRegression(C=1.0, max_iter=500, class_weight="balanced", random_state=42)
+    lr.fit(X, y)
+    return lr
+
+
+# ---------------------------------------------------------------------------
+# Hint scorer — feature engineering
+# ---------------------------------------------------------------------------
+
+def _jaccard_token_overlap(s1, s2):
+    a, b = set(_tokenize(s1)), set(_tokenize(s2))
+    if not a and not b:
+        return 0.0
+    return len(a & b) / len(a | b)
+
+
+def build_sentence_features(sentences, question, ohe_vec):
+    """Build (N, 4) feature matrix for hint scorer — one row per sentence."""
+    from src.preprocessing import clean_text
+    q_vec = ohe_vec.transform([clean_text(question)])
+    n = len(sentences)
+    rows = []
+    for i, sent in enumerate(sentences):
+        jaccard = _jaccard_token_overlap(sent, question)
+        position = i / max(n - 1, 1)
+        length_norm = min(len(sent.split()) / 50.0, 1.0)
+        s_vec = ohe_vec.transform([clean_text(sent)])
+        cos_sim = float(_cos_sim(s_vec, q_vec)[0, 0])
+        rows.append([jaccard, position, length_norm, cos_sim])
+    return np.array(rows, dtype=np.float32)
+
+
+def build_hint_training_data(df, ohe_vec, max_rows=5000, random_state=42):
+    """Build (X, y) for hint scorer; y = cosine sim of sentence to correct answer."""
+    from src.preprocessing import clean_text
+    sample = df.sample(min(max_rows, len(df)), random_state=random_state)
+    X_parts, y_parts = [], []
+
+    for _, row in sample.iterrows():
+        article = str(row["article"])
+        question = str(row["question"])
+        answer_col = row["answer"]
+        correct = str(row[answer_col])
+        sentences = _split_sentences(article)
+        if len(sentences) < 2:
+            continue
+        feats = build_sentence_features(sentences, question, ohe_vec)
+        ans_vec = ohe_vec.transform([clean_text(correct)])
+        labels = np.array(
+            [float(_cos_sim(ohe_vec.transform([clean_text(s)]), ans_vec)[0, 0]) for s in sentences],
+            dtype=np.float32,
+        )
+        X_parts.append(feats)
+        y_parts.append(labels)
+
+    if not X_parts:
+        return np.zeros((0, 4), dtype=np.float32), np.zeros(0, dtype=np.float32)
+    return np.vstack(X_parts), np.concatenate(y_parts)
+
+
+def train_hint_scorer(X, y):
+    ridge = Ridge(alpha=1.0)
+    ridge.fit(X, y)
+    return ridge
+
+
+# ---------------------------------------------------------------------------
+# Word2Vec loading (gensim downloader)
+# ---------------------------------------------------------------------------
+
+def load_and_save_word2vec(save_path, model_name="glove-wiki-gigaword-100"):
+    import gensim.downloader as gensim_dl
+    print(f"  Downloading {model_name} (~130 MB)...")
+    wv = gensim_dl.load(model_name)
+    wv.save(save_path)
+    print(f"  Word2Vec saved to {save_path}")
+    return wv
+
+
+# ---------------------------------------------------------------------------
+# Entry point
+# ---------------------------------------------------------------------------
+
+def run_model_b_training():
+    os.makedirs(MODEL_B_DIR, exist_ok=True)
+
+    ohe_vec  = joblib.load(f"{VECTORIZER_DIR}/ohe_vectorizer.pkl")
+    train_df = pd.read_pickle(f"{PROCESSED_DIR}/train_df.pkl")
+
+    print("Building distractor ranker training data (5 000 rows)...")
+    X_dist, y_dist = build_distractor_training_data(train_df, ohe_vec)
+    print(f"  Samples: {len(y_dist)}, positive rate: {y_dist.mean():.3f}")
+    dist_ranker = train_distractor_ranker(X_dist, y_dist)
+    joblib.dump(dist_ranker, f"{MODEL_B_DIR}/distractor_ranker.pkl")
+    print("  distractor_ranker.pkl saved.")
+
+    print("Building hint scorer training data (5 000 rows)...")
+    X_hint, y_hint = build_hint_training_data(train_df, ohe_vec)
+    print(f"  Samples: {len(y_hint)}")
+    hint_scorer = train_hint_scorer(X_hint, y_hint)
+    joblib.dump(hint_scorer, f"{MODEL_B_DIR}/hint_scorer.pkl")
+    print("  hint_scorer.pkl saved.")
+
+    wv_path = f"{MODEL_B_DIR}/word2vec.model"
+    print("Loading Word2Vec (glove-wiki-gigaword-100)...")
+    load_and_save_word2vec(wv_path)
+
+    results = {"model_b_training": "complete"}
+    out_path = str(_PROJECT_ROOT / "models" / "eval_results_model_b.json")
+    with open(out_path, "w") as f:
+        json.dump(results, f, indent=2)
+    print(f"\nModel B training complete. Artifacts in {MODEL_B_DIR}")
+
+
+if __name__ == "__main__":
+    run_model_b_training()
