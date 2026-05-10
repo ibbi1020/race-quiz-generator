@@ -35,11 +35,13 @@ def test_verify_answer_predicted_is_valid_label():
     assert result["predicted"] in {"A", "B", "C", "D"}
 
 
-def test_verify_answer_probabilities_sum_to_one():
+def test_verify_answer_probabilities_in_range():
+    # Each value is P(option is correct) from a binary classifier — not a
+    # categorical distribution, so they don't sum to 1.
     from src.inference import verify_answer
     result = verify_answer(ARTICLE, QUESTION, OPTIONS)
-    total = sum(result["probabilities"].values())
-    assert abs(total - 1.0) < 0.05, f"Probabilities sum to {total}"
+    for lbl, p in result["probabilities"].items():
+        assert 0.0 <= p <= 1.0, f"Probability for {lbl} out of range: {p}"
 
 
 def test_verify_answer_with_list_options():

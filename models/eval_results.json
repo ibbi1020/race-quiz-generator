@@ -72,10 +72,10 @@
     "label_propagation_f1": 0.43000455996352027
   },
   "model_b": {
-    "distractor_precision": 0.23786666666666664,
-    "distractor_recall": 0.06894427872018799,
-    "distractor_f1": 0.10006811837419995,
-    "distractor_accuracy": 0.222,
-    "hint_r2": 0.01111995902238605
+    "distractor_precision": 0.16639313417781154,
+    "distractor_recall": 0.1516809114554699,
+    "distractor_f1": 0.11357727188167553,
+    "distractor_accuracy": 0.302,
+    "hint_r2": 0.00753668178793776
   }
 }

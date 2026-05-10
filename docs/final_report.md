@@ -108,11 +108,14 @@ Distractor generation produces plausible but incorrect answer options from the p
 
 ### 7.1 Candidate Extraction
 
-Candidates are extracted from each passage using three strategies:
+Candidates are extracted from each passage using four strategies:
 
 - **Unigrams**: all content words after stopword removal.
 - **Bigrams**: all unique adjacent content word pairs.
-- **Named entities**: runs of 2 to 3 consecutive capitalized words in the raw text.
+- **Named entities**: runs of 2 to 3 consecutive capitalized words in the raw text, with original casing preserved.
+- **Passage sentences**: all sentences of 10 to 35 words, providing the sentence-level candidates that match the form of real RACE distractor options.
+
+The candidate pool is deduplicated case-insensitively, prioritizing named entities and sentences over shorter fragments to avoid crowding out meaningful candidates with low-information tokens.
 
 ### 7.2 Candidate Feature Engineering
 
@@ -131,18 +134,18 @@ Each candidate is scored against the correct answer using six features:
 
 ### 7.3 Distractor Ranker
 
-A logistic regression ranker is trained with balanced class weights on (positive, negative) candidate pairs. Positives come from content word tokens of the RACE wrong options; negatives are random passage candidates.
+A logistic regression ranker is trained with balanced class weights on (positive, negative) candidate pairs. Positives are identified by computing OHE cosine similarity between every passage candidate and each real RACE wrong option; candidates with maximum similarity above 0.12 are labeled positive. This vectorized approach correctly labels both word-level and sentence-level candidates as positives, eliminating a prior train/inference mismatch where training only used word-token positives while inference needed to rank sentences. The ranker is trained on the full 70,000-row training set.
+
+At inference time, answer-length-based filtering steers the candidate pool toward the appropriate granularity: sentences for long answers (>5 words), named-entity phrases for short proper-noun answers, and word/phrase candidates for short lowercase answers. Candidates with OHE cosine similarity >= 0.9 to the correct answer are zeroed out before ranking to suppress near-duplicates. A greedy diversity filter then rejects candidates too similar (OHE cosine >= 0.85) to already-selected distractors.
 
 | Metric | Score |
 |---|---|
-| Precision (token overlap) | 0.238 |
-| Recall (token overlap) | 0.069 |
-| F1 | 0.100 |
-| Distractor Accuracy (safe rate) | 0.222 |
+| Precision (token overlap vs. RACE options) | 0.166 |
+| Recall (token overlap vs. RACE options) | 0.152 |
+| F1 | 0.114 |
+| Distractor Accuracy (safe rate) | 0.302 |
 
-Precision is meaningfully higher than recall, indicating that the ranker conservatively selects candidates with genuine vocabulary overlap with real wrong options. The safe rate measures the fraction of top-ranked candidates that do not heavily overlap with the correct answer (token overlap below 0.5).
-
-At inference time, a greedy diversity filter rejects candidates too similar (OHE cosine >= 0.85) to already-selected distractors.
+Recall improved 2.2x over the prior approach (0.069 to 0.152) because sentence-level candidates now share vocabulary with RACE wrong options, which are also full sentences. The safe rate (fraction of top candidates not overlapping with the correct answer) improved from 0.222 to 0.302. Precision decreased as a natural consequence of sentence candidates being longer: token overlap with RACE options is diluted across more words, but the surface quality of generated distractors improved substantially.
 
 ---
 
@@ -163,7 +166,7 @@ Each sentence is represented by four features:
 
 ### 8.2 Hint Scorer Training
 
-A Ridge regression model (alpha=1.0) is trained on 5,000 passage samples to predict OHE cosine similarity between each sentence and the correct answer text. Higher-scoring sentences are more likely to contain answer-relevant content.
+A Ridge regression model (alpha=1.0) is trained on 70,000 passage samples to predict OHE cosine similarity between each sentence and the correct answer text. Higher-scoring sentences are more likely to contain answer-relevant content.
 
 | Metric | Score |
 |---|---|
@@ -189,11 +192,13 @@ Questions are generated using a rule-based sentence selection combined with Wh-w
 
 | Wh-word | Trigger condition |
 |---|---|
-| Why | Sentence contains "because", "since", "therefore", "in order to", "so that" |
-| When | Answer contains a four-digit year or temporal words; sentence contains era/period keywords |
-| Where | Sentence contains a preposition of place and the answer starts with a capitalized word |
-| Who | Answer starts with a capitalized word and sentence contains personal pronouns or person nouns |
+| Why | **Answer** contains causal keywords ("because", "since", "therefore", "in order to", "so that", "due to", "as a result"); or source sentence contains the first five |
+| When | **Answer** contains a four-digit year pattern or temporal words (year, month, day, ago, century, decade, …) |
+| Where | **Answer** contains a place preposition ("in", "at", "near", "from", "between") and a capitalized word, and does not start with an article or abstract word |
+| Who | **Answer** starts with a capitalized word, has at most 6 words, and source sentence contains personal pronouns or person nouns; article-started answers excluded |
 | What | Default |
+
+The detector checks the answer text before the source sentence. Checking the source sentence for triggers like "in" or "at" caused almost every question to be classified as "Where"; anchoring the check in the answer produces a more balanced Wh-word distribution.
 
 ### 9.3 Generation Quality
 
@@ -211,10 +216,11 @@ For distractor generation (n=600 scored candidates):
 
 | Metric | Score |
 |---|---|
-| BLEU-1 | 0.018 |
-| METEOR | 0.034 |
-| ROUGE-1 | 0.093 |
-| ROUGE-L 	| 0.093 |
+| BLEU-1 | 0.092 |
+| BLEU-4 | 0.017 |
+| METEOR | 0.135 |
+| ROUGE-1 | 0.133 |
+| ROUGE-L | 0.118 |
 
 ---
 
@@ -229,8 +235,9 @@ For distractor generation (n=600 scored candidates):
 | SVM (supervised) | Macro-F1 | 0.431 |
 | Ensemble LR+SVM+NB | Exact Match | 0.289 |
 | Question Generation | ROUGE-1 | 0.184 |
-| Distractor Generation | ROUGE-1 | 0.093 |
-| Hint Scorer | R² | 0.011 |
+| Distractor Generation | ROUGE-1 | 0.133 |
+| Distractor Generation | Safe Rate | 0.302 |
+| Hint Scorer | R² | 0.008 |
 
 Logistic regression achieves the highest macro-F1 among individual classifiers at 0.476, and the ensemble produces an exact match score of 0.289 (above the 0.25 random baseline). The semi-supervised label propagation result (0.430) closely tracks the supervised SVM result (0.431) with only 5% of labels.
 
@@ -244,7 +251,8 @@ Key findings:
 
 - Logistic regression generalizes better than SVM and NB on the binary answer verification task because the 75:25 class imbalance causes SVM and NB to collapse to majority-class predictions.
 - Label propagation with 5% labeled data matches the supervised baseline, confirming that OHE cosine geometry provides enough structure for effective label diffusion.
-- Named entity extraction and question-overlap features (wv_sim, q_overlap) meaningfully improved distractor ranker training, as reflected in improved post-retrain ROUGE-L scores (0.057 to 0.093).
-- Rule-based Wh-question generation achieves BLEU-1 of 0.151 without any learned generation model.
+- Expanding the distractor candidate pool to include passage sentences, and switching to cosine-similarity-based positive identification during training, raised distractor recall 2.2x (0.069 to 0.152) and the distractor safe rate from 0.222 to 0.302. Training on the full 70,000-row dataset (vs. the original 20,000-row cap) further improved generalization.
+- Answer-anchored Wh-word detection produces a substantially more balanced question-type distribution by checking the answer phrase for causal, temporal, and location signals before falling back to the source sentence.
+- Rule-based Wh-question generation achieves BLEU-1 of 0.151 and ROUGE-1 of 0.184 without any learned generation model.
 
 Potential improvements include replacing OHE with contextual embeddings (BERT) for answer verification, using neural sequence-to-sequence models for question and distractor generation, and expanding hint ranking with cross-sentence attention.
