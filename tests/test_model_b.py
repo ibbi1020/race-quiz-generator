@@ -145,6 +145,34 @@ def test_build_candidate_features_q_overlap():
     assert feats[0, 5] > feats[1, 5]
 
 
+def test_build_distractor_training_data_label_alignment():
+    """Positive examples should be short content words, not full sentences."""
+    import pandas as pd
+    from sklearn.feature_extraction.text import CountVectorizer
+    from src.model_b_train import build_distractor_training_data
+
+    article = "Photosynthesis occurs in the chloroplast of plant cells using sunlight."
+    df = pd.DataFrame([{
+        "article":  article,
+        "question": "Where does photosynthesis occur?",
+        "A": "chloroplast",
+        "B": "Because plants need sunlight energy to survive and grow",
+        "C": "mitochondria",
+        "D": "nucleus",
+        "answer": "A",
+    }])
+    vec = CountVectorizer(binary=True)
+    vec.fit([article])
+
+    X, y = build_distractor_training_data(df, vec, wv=None, max_rows=10)
+    assert X.shape[1] == 6
+    assert len(y) > 0
+    assert y.sum() > 0
+    # positives should be short phrases — len_ratio (col 3) < 5
+    pos_mask = y == 1
+    assert (X[pos_mask, 3] < 5).all(), "Positive len_ratio too large (full sentence leaked in)"
+
+
 def test_train_distractor_ranker_fits():
     X = np.array([[0.8, 0.7, 0.3, 1.0], [0.1, 0.1, 0.5, 0.9],
                   [0.9, 0.6, 0.2, 1.1], [0.2, 0.0, 0.6, 0.8]], dtype=np.float32)

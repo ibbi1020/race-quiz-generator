@@ -135,16 +135,21 @@ def build_candidate_features(candidates, correct_answer, article, ohe_vec,
     return np.array(rows, dtype=np.float32)
 
 
-def build_distractor_training_data(df, ohe_vec, max_rows=5000, random_state=42):
-    """Build (X, y) for distractor ranker from original RACE rows."""
+def build_distractor_training_data(df, ohe_vec, wv=None, max_rows=20000, random_state=42):
+    """Build (X, y) for distractor ranker.
+
+    Label mismatch fix: tokenise RACE wrong options and use their content
+    words as positives — same distribution as inference-time candidates.
+    """
     rng = np.random.default_rng(random_state)
     sample = df.sample(min(max_rows, len(df)), random_state=random_state)
     X_parts, y_parts = [], []
 
     for _, row in sample.iterrows():
-        article = str(row["article"])
+        article    = str(row["article"])
+        question   = str(row["question"])
         answer_col = row["answer"]
-        correct = str(row[answer_col])
+        correct    = str(row[answer_col])
         wrong_opts = [str(row[c]) for c in ["A", "B", "C", "D"] if c != answer_col]
 
         candidates = _extract_candidates(article)
@@ -152,18 +157,30 @@ def build_distractor_training_data(df, ohe_vec, max_rows=5000, random_state=42):
         if not candidates:
             continue
 
-        n_neg = min(len(wrong_opts) * 4, len(candidates))
+        # Build positive set from wrong-option content words
+        cand_set = set(candidates)
+        pos_cands = []
+        for opt in wrong_opts:
+            opt_tokens = _tokenize(opt)
+            matched = [t for t in opt_tokens if t in cand_set]
+            pos_cands.extend(matched if matched else opt_tokens[:3])
+        pos_cands = [p for p in pos_cands if p and p.lower() != correct.lower()]
+        if not pos_cands:
+            continue
+
+        n_neg = min(len(pos_cands) * 4, len(candidates))
         neg_idx = rng.choice(len(candidates), size=n_neg, replace=False)
         neg_cands = [candidates[i] for i in neg_idx]
 
-        all_cands = wrong_opts + neg_cands
-        labels = [1] * len(wrong_opts) + [0] * len(neg_cands)
-        feats = build_candidate_features(all_cands, correct, article, ohe_vec)
+        all_cands = pos_cands + neg_cands
+        labels    = [1] * len(pos_cands) + [0] * len(neg_cands)
+        feats = build_candidate_features(all_cands, correct, article, ohe_vec,
+                                         question=question, wv=wv)
         X_parts.append(feats)
         y_parts.append(np.array(labels, dtype=np.int32))
 
     if not X_parts:
-        return np.zeros((0, 4), dtype=np.float32), np.zeros(0, dtype=np.int32)
+        return np.zeros((0, 6), dtype=np.float32), np.zeros(0, dtype=np.int32)
     return np.vstack(X_parts), np.concatenate(y_parts)
 
 
