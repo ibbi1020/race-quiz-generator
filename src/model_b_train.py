@@ -268,29 +268,51 @@ def load_and_save_word2vec(save_path, model_name="glove-wiki-gigaword-100"):
 # Entry point
 # ---------------------------------------------------------------------------
 
+def _backup_pkl(path):
+    """Copy path → <stem>_backup.pkl if it exists. One backup only."""
+    import shutil
+    p = pathlib.Path(path)
+    if p.exists():
+        backup = p.with_name(p.stem + "_backup" + p.suffix)
+        shutil.copy2(str(p), str(backup))
+        print(f"  Backed up {p.name} → {backup.name}")
+
+
 def run_model_b_training():
     os.makedirs(MODEL_B_DIR, exist_ok=True)
+
+    dist_path = f"{MODEL_B_DIR}/distractor_ranker.pkl"
+    hint_path = f"{MODEL_B_DIR}/hint_scorer.pkl"
+    _backup_pkl(dist_path)
+    _backup_pkl(hint_path)
 
     ohe_vec  = joblib.load(f"{VECTORIZER_DIR}/ohe_vectorizer.pkl")
     train_df = pd.read_pickle(f"{PROCESSED_DIR}/train_df.pkl")
 
-    print("Building distractor ranker training data (5 000 rows)...")
-    X_dist, y_dist = build_distractor_training_data(train_df, ohe_vec)
+    # Load Word2Vec first so wv_sim is populated during training
+    wv_path = f"{MODEL_B_DIR}/word2vec.model"
+    wv = None
+    if pathlib.Path(wv_path).exists():
+        print("Loading Word2Vec from disk...")
+        from gensim.models import KeyedVectors
+        wv = KeyedVectors.load(wv_path)
+    else:
+        print("Word2Vec not found — downloading glove-wiki-gigaword-100...")
+        wv = load_and_save_word2vec(wv_path)
+
+    print("Building distractor ranker training data (20 000 rows)...")
+    X_dist, y_dist = build_distractor_training_data(train_df, ohe_vec, wv=wv)
     print(f"  Samples: {len(y_dist)}, positive rate: {y_dist.mean():.3f}")
     dist_ranker = train_distractor_ranker(X_dist, y_dist)
-    joblib.dump(dist_ranker, f"{MODEL_B_DIR}/distractor_ranker.pkl")
+    joblib.dump(dist_ranker, dist_path)
     print("  distractor_ranker.pkl saved.")
 
     print("Building hint scorer training data (5 000 rows)...")
     X_hint, y_hint = build_hint_training_data(train_df, ohe_vec)
     print(f"  Samples: {len(y_hint)}")
     hint_scorer = train_hint_scorer(X_hint, y_hint)
-    joblib.dump(hint_scorer, f"{MODEL_B_DIR}/hint_scorer.pkl")
+    joblib.dump(hint_scorer, hint_path)
     print("  hint_scorer.pkl saved.")
-
-    wv_path = f"{MODEL_B_DIR}/word2vec.model"
-    print("Loading Word2Vec (glove-wiki-gigaword-100)...")
-    load_and_save_word2vec(wv_path)
 
     results = {"model_b_training": "complete"}
     out_path = str(_PROJECT_ROOT / "models" / "eval_results_model_b.json")
