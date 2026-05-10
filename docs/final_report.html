@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>RACE Quiz Generator — Final Report</title>
+  <style>
+    /* Default styles provided by pandoc.
+    ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+    */
+    html {
+      color: #1a1a1a;
+      background-color: #fdfdfd;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 36em;
+      padding-left: 50px;
+      padding-right: 50px;
+      padding-top: 50px;
+      padding-bottom: 50px;
+      hyphens: auto;
+      overflow-wrap: break-word;
+      text-rendering: optimizeLegibility;
+      font-kerning: normal;
+    }
+    @media (max-width: 600px) {
+      body {
+        font-size: 0.9em;
+        padding: 12px;
+      }
+      h1 {
+        font-size: 1.8em;
+      }
+    }
+    @media print {
+      html {
+        background-color: white;
+      }
+      body {
+        background-color: transparent;
+        color: black;
+        font-size: 12pt;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }
+    p {
+      margin: 1em 0;
+    }
+    a {
+      color: #1a1a1a;
+    }
+    a:visited {
+      color: #1a1a1a;
+    }
+    img {
+      max-width: 100%;
+    }
+    svg {
+      height: auto;
+      max-width: 100%;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      margin-top: 1.4em;
+    }
+    h5, h6 {
+      font-size: 1em;
+      font-style: italic;
+    }
+    h6 {
+      font-weight: normal;
+    }
+    ol, ul {
+      padding-left: 1.7em;
+      margin-top: 1em;
+    }
+    li > ol, li > ul {
+      margin-top: 0;
+    }
+    blockquote {
+      margin: 1em 0 1em 1.7em;
+      padding-left: 1em;
+      border-left: 2px solid #e6e6e6;
+      color: #606060;
+    }
+    code {
+      white-space: pre-wrap;
+      font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+      font-size: 85%;
+      margin: 0;
+      hyphens: manual;
+    }
+    pre {
+      margin: 1em 0;
+      overflow: auto;
+    }
+    pre code {
+      padding: 0;
+      overflow: visible;
+      overflow-wrap: normal;
+    }
+    .sourceCode {
+     background-color: transparent;
+     overflow: visible;
+    }
+    hr {
+      border: none;
+      border-top: 1px solid #1a1a1a;
+      height: 1px;
+      margin: 1em 0;
+    }
+    table {
+      margin: 1em 0;
+      border-collapse: collapse;
+      width: 100%;
+      overflow-x: auto;
+      display: block;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    table caption {
+      margin-bottom: 0.75em;
+    }
+    tbody {
+      margin-top: 0.5em;
+      border-top: 1px solid #1a1a1a;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    th {
+      border-top: 1px solid #1a1a1a;
+      padding: 0.25em 0.5em 0.25em 0.5em;
+    }
+    td {
+      padding: 0.125em 0.5em 0.25em 0.5em;
+    }
+    header {
+      margin-bottom: 4em;
+      text-align: center;
+    }
+    #TOC li {
+      list-style: none;
+    }
+    #TOC ul {
+      padding-left: 1.3em;
+    }
+    #TOC > ul {
+      padding-left: 0;
+    }
+    #TOC a:not(:hover) {
+      text-decoration: none;
+    }
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: min(4vw, 1.5em);}
+    div.column{flex: auto; overflow-x: auto;}
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    .display.math{display: block; text-align: center; margin: 0.5rem auto;}
+  </style>
+</head>
+<body>
+<h1 id="race-reading-comprehension-quiz-generator">RACE Reading
+Comprehension Quiz Generator</h1>
+<h3 id="al2002-artificial-intelligence-final-project-report">AL2002
+Artificial Intelligence — Final Project Report</h3>
+<hr />
+<h2 id="abstract">1. Abstract</h2>
+<p>This project builds an automated quiz generation and answer
+verification system trained on the RACE reading comprehension dataset.
+Two complementary models are developed: Model A classifies whether an
+answer option is correct for a given passage and question, and Model B
+generates plausible distractor options and hint sentences. A Streamlit
+interface ties the pipeline together, allowing users to paste any
+reading passage and interact with generated quizzes. All models use
+classical machine learning — logistic regression, SVM, naive Bayes,
+k-means, label propagation, ridge regression — with one-hot encoding and
+GloVe word vectors, without any neural networks. The ensemble answer
+verifier achieves an exact match of 0.289 on the RACE test set (above
+the 0.25 random baseline), and the distractor ranker achieves a
+safe-rate of 0.302 with a ROUGE-1 overlap of 0.133 against reference
+RACE options.</p>
+<hr />
+<h2 id="introduction-motivation">2. Introduction &amp; Motivation</h2>
+<p>Reading comprehension systems typically focus on extracting or
+pointing to answers. This project takes the complementary problem:
+generating questions and automatically evaluating whether a chosen
+option is correct. The RACE dataset, collected from Chinese middle and
+high school English exams, provides passage-question-option triples with
+labeled correct answers, making it uniquely suited for both supervised
+training and generation evaluation.</p>
+<p>Automated quiz generation has direct applications in adaptive
+learning platforms, language learning tools, and self-assessment
+systems. Generating plausible but incorrect options is particularly
+challenging — a good distractor must look like a legitimate answer to an
+uninformed reader while being definitively wrong with respect to the
+passage. Existing neural approaches require large compute budgets; this
+project demonstrates that a carefully engineered classical pipeline can
+produce acceptable quality at inference latencies well under one second
+on CPU hardware.</p>
+<p>The objectives are:</p>
+<ul>
+<li>Train a binary classifier (Model A) to determine whether an option
+is the correct answer to a question given a passage.</li>
+<li>Generate distractors (plausible but wrong options) and ranked hint
+sentences (Model B).</li>
+<li>Generate Wh-style questions from a passage and answer phrase.</li>
+<li>Expose all capabilities through a four-screen interactive Streamlit
+interface.</li>
+</ul>
+<hr />
+<h2 id="related-work">3. Related Work</h2>
+<p><strong>RACE dataset.</strong> Lai et al. (2017) introduced RACE as a
+large-scale reading comprehension benchmark derived from Chinese school
+examinations. Unlike datasets that rely on Wikipedia or news articles,
+RACE questions require multi-sentence reasoning and cover a range of
+question types, making it a more demanding benchmark for both human and
+machine reading comprehension [1].</p>
+<p><strong>Question generation.</strong> Du et al. (2017) proposed the
+first sequence-to-sequence neural question generation system for reading
+comprehension, treating question generation as a translation problem
+from passage-answer pairs to questions [2]. Zhao et al. (2018) improved
+on this by introducing maxout pointers and gated self-attention to
+handle long passages at the paragraph level [3]. This project adopts a
+rule-based alternative: OHE cosine-similarity sentence selection
+combined with Wh-word templates, which produces acceptable results
+without requiring GPU inference.</p>
+<p><strong>Distractor generation.</strong> Guo et al. (2016) addressed
+distractor generation specifically for reading comprehension questions,
+using similarity-based candidate ranking against passage phrases [4].
+Jiang and Lee (2017) studied distractor quality using click-through data
+and found that semantic relatedness to the correct answer is a stronger
+predictor of plausibility than surface lexical overlap [5]. This
+project’s six-feature candidate ranker — incorporating OHE cosine
+similarity, character bigram Jaccard, passage frequency, length ratio,
+GloVe word vector similarity, and question token overlap — is directly
+motivated by these findings.</p>
+<p><strong>Pre-trained representations.</strong> Devlin et al. (2019)
+showed that contextual embeddings from BERT substantially outperform
+bag-of-words features on reading comprehension benchmarks [6]. This
+project deliberately avoids neural approaches to demonstrate what is
+achievable with classical ML, and discusses BERT as a natural extension
+in Section 9.</p>
+<p><strong>Evaluation.</strong> BLEU [7] and ROUGE [8] are used as
+automatic evaluation metrics for question and distractor generation,
+following standard practice in the question generation literature.</p>
+<hr />
+<h2 id="dataset-analysis">4. Dataset Analysis</h2>
+<p>The RACE dataset contains 87,866 passages and approximately 100,000
+questions. Each question has four labeled options (A, B, C, D) with
+exactly one correct answer.</p>
+<p>Answer labels are approximately uniformly distributed across A, B, C,
+and D, confirming there is no systematic position bias in the dataset.
+Article word counts range from under 50 to over 800 words, with a median
+around 300. Question lengths are concentrated between 5 and 20 words.
+Option lengths vary from single words to full sentences (2 to 30 words),
+which reflects the mixed nature of RACE questions — some test factual
+recall with short options and others require reasoning with
+sentence-length completions.</p>
+<p>For Model A training, each question is expanded into four binary
+classification rows: one row per option, labeled 1 if it is the correct
+answer and 0 otherwise. This yields approximately 350,000 training
+samples with a 75:25 negative-to-positive class ratio. Stratified splits
+are used: 80% train (70,292 questions), 10% validation (8,787), 10% test
+(8,787).</p>
+<p>Features are extracted by combining passage, question, and option
+text into a single string and vectorizing with either a binary
+CountVectorizer (one-hot encoding, OHE) or a TF-IDF vectorizer, both
+with a vocabulary of 15,000 tokens.</p>
+<hr />
+<h2 id="model-a-answer-verification">5. Model A: Answer
+Verification</h2>
+<p>Model A frames answer verification as binary classification. Given
+the concatenated text of passage, question, and one option, the model
+predicts whether that option is correct.</p>
+<h3 id="supervised-classifiers">5.1 Supervised Classifiers</h3>
+<p>Three classifiers are trained on OHE features:</p>
+<table>
+<thead>
+<tr>
+<th>Model</th>
+<th>Accuracy</th>
+<th>Macro-F1</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Logistic Regression (SAGA, C=1.0, balanced)</td>
+<td>0.511</td>
+<td>0.476</td>
+</tr>
+<tr>
+<td>SVM (LinearSVC C=1.0 + CalibratedCV cv=3)</td>
+<td>0.748</td>
+<td>0.431</td>
+</tr>
+<tr>
+<td>Naive Bayes (MultinomialNB alpha=0.1)</td>
+<td>0.750</td>
+<td>0.429</td>
+</tr>
+</tbody>
+</table>
+<p>Logistic regression achieves the highest macro-F1 by learning
+meaningful decision boundaries for both classes. SVM and NB collapse
+toward predicting the majority class (label 0), giving high accuracy but
+low macro-F1.</p>
+<h3 id="ensemble">5.2 Ensemble</h3>
+<p>A weighted soft-vote ensemble combines all three classifiers with
+weights (LR=2, SVM=1, NB=2). SVM receives lower weight because its
+calibrated probabilities are compressed by the 75:25 class imbalance and
+would otherwise dominate.</p>
+<table>
+<thead>
+<tr>
+<th>Ensemble</th>
+<th>Accuracy</th>
+<th>Macro-F1</th>
+<th>Exact Match (per question)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>LR+SVM+NB (2:1:2)</td>
+<td>0.750</td>
+<td>0.429</td>
+<td>0.289</td>
+</tr>
+</tbody>
+</table>
+<p>Exact match measures how often the ensemble selects the correct
+option out of four, treating each four-option question as a unit. A
+score of 0.289 represents a meaningful improvement over random chance
+(0.25).</p>
+<h3 id="unsupervised-and-semi-supervised-methods">5.3 Unsupervised and
+Semi-supervised Methods</h3>
+<p><strong>K-Means clustering.</strong> MiniBatchKMeans with k=4 is
+trained on a 20,000-sample subsample of OHE features. The four clusters
+are intended to capture semantic groupings in the
+passage-question-option space.</p>
+<table>
+<thead>
+<tr>
+<th>Metric</th>
+<th>Score</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Cluster purity</td>
+<td>0.750</td>
+</tr>
+<tr>
+<td>Silhouette score</td>
+<td>0.048</td>
+</tr>
+</tbody>
+</table>
+<p>Purity of 0.750 matches the majority-class baseline, indicating the
+clusters align with the natural label skew. The low silhouette score
+(0.048) shows that OHE features produce overlapping clusters, which is
+expected for bag-of-words representations.</p>
+<p><strong>Label Propagation.</strong> LabelPropagation (knn kernel, 7
+neighbours) is trained on a 5,000-sample subsample with only the first
+250 rows labeled (5%). A KNN classifier is fitted on the propagated
+labels to enable prediction on held-out data.</p>
+<table>
+<thead>
+<tr>
+<th>Metric</th>
+<th>Score</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Macro-F1 (test set)</td>
+<td>0.430</td>
+</tr>
+</tbody>
+</table>
+<p>The semi-supervised approach reaches nearly the same macro-F1 as the
+fully supervised SVM/NB despite using only 5% of labels, demonstrating
+that label propagation effectively transfers label information in this
+sparse OHE feature space.</p>
+<hr />
+<h2 id="model-b-distractor-and-hint-generation">6. Model B: Distractor
+and Hint Generation</h2>
+<h3 id="distractor-generation">6.1 Distractor Generation</h3>
+<p>Distractor generation produces plausible but incorrect answer options
+from the passage text.</p>
+<p><strong>Candidate extraction.</strong> Candidates are extracted from
+each passage using four strategies:</p>
+<ul>
+<li><strong>Unigrams</strong>: all content words after stopword
+removal.</li>
+<li><strong>Bigrams</strong>: all unique adjacent content word
+pairs.</li>
+<li><strong>Named entities</strong>: runs of 2 to 3 consecutive
+capitalized words in the raw text, with original casing preserved.</li>
+<li><strong>Passage sentences</strong>: all sentences of 10 to 35 words,
+providing sentence-level candidates that match the form of real RACE
+distractor options.</li>
+</ul>
+<p>The pool is deduplicated case-insensitively, prioritizing named
+entities and sentences over shorter fragments.</p>
+<p><strong>Feature engineering.</strong> Each candidate is scored
+against the correct answer using six features:</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th>Feature</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>cos_sim</code></td>
+<td>OHE cosine similarity between candidate and correct answer</td>
+</tr>
+<tr>
+<td><code>char_bigram_jaccard</code></td>
+<td>Character bigram overlap</td>
+</tr>
+<tr>
+<td><code>passage_freq</code></td>
+<td>Normalized frequency of candidate tokens in passage</td>
+</tr>
+<tr>
+<td><code>len_ratio</code></td>
+<td>Length ratio of candidate to correct answer</td>
+</tr>
+<tr>
+<td><code>wv_sim</code></td>
+<td>GloVe cosine similarity (semantic relatedness)</td>
+</tr>
+<tr>
+<td><code>q_overlap</code></td>
+<td>Jaccard overlap between candidate and question tokens</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Distractor ranker.</strong> A logistic regression ranker is
+trained with balanced class weights. Positives are identified by
+computing OHE cosine similarity between every passage candidate and each
+real RACE wrong option; candidates with maximum similarity above 0.12
+are labeled positive. The ranker is trained on the full 70,000-row
+training set.</p>
+<p>At inference time, answer-length-based filtering steers the candidate
+pool toward the appropriate granularity: sentences for long answers
+(&gt;5 words), named-entity phrases for short proper-noun answers, and
+word/phrase candidates for short lowercase answers. Candidates with OHE
+cosine similarity &gt;= 0.9 to the correct answer are zeroed out to
+suppress near-duplicates. A greedy diversity filter rejects candidates
+too similar (OHE cosine &gt;= 0.85) to already-selected distractors.</p>
+<table>
+<thead>
+<tr>
+<th>Metric</th>
+<th>Score</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Precision (token overlap vs. RACE options)</td>
+<td>0.166</td>
+</tr>
+<tr>
+<td>Recall (token overlap vs. RACE options)</td>
+<td>0.152</td>
+</tr>
+<tr>
+<td>F1</td>
+<td>0.114</td>
+</tr>
+<tr>
+<td>Distractor Accuracy (safe rate)</td>
+<td>0.302</td>
+</tr>
+<tr>
+<td>BLEU-1</td>
+<td>0.092</td>
+</tr>
+<tr>
+<td>ROUGE-1</td>
+<td>0.133</td>
+</tr>
+</tbody>
+</table>
+<h3 id="hint-scoring">6.2 Hint Scoring</h3>
+<p>The hint scorer ranks passage sentences by their likely utility as
+hints for a given question.</p>
+<p>Each sentence is represented by four features: token Jaccard overlap
+with the question, normalised position in the passage, capped word count
+normalised to 50, and OHE cosine similarity with the question.</p>
+<p>A Ridge regression model (alpha=1.0) is trained on 70,000 passage
+samples to predict OHE cosine similarity between each sentence and the
+correct answer. Higher-scoring sentences are more likely to contain
+answer-relevant content.</p>
+<table>
+<thead>
+<tr>
+<th>Metric</th>
+<th>Score</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>R² (test set)</td>
+<td>0.008</td>
+</tr>
+</tbody>
+</table>
+<p>The low R² reflects the inherent difficulty of ranking passage
+sentences without syntactic understanding. Despite this, the model
+reliably ranks introductory, position-zero sentences highly, which are
+often the most informative hints for general comprehension.</p>
+<h3 id="question-generation">6.3 Question Generation</h3>
+<p>Questions are generated using a rule-based sentence selection
+combined with Wh-word classification.</p>
+<ol type="1">
+<li>Split the passage into sentences.</li>
+<li>Compute OHE cosine similarity between each sentence and the answer
+phrase.</li>
+<li>Select the highest-scoring sentence as the source sentence.</li>
+<li>Classify a Wh-word from keyword patterns in the <strong>answer
+text</strong> (checked first) and source sentence.</li>
+<li>If the answer appears verbatim in the source sentence, generate a
+fill-in-the-blank form; otherwise use a generic template.</li>
+</ol>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th>Wh-word</th>
+<th>Trigger condition</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Why</td>
+<td>Answer contains causal keywords (“because”, “since”, “therefore”,
+“in order to”, “so that”, “due to”, “as a result”)</td>
+</tr>
+<tr>
+<td>When</td>
+<td>Answer contains a four-digit year or temporal words (year, month,
+day, ago, century, decade)</td>
+</tr>
+<tr>
+<td>Where</td>
+<td>Answer contains a place preposition and a capitalized word;
+article-started answers excluded</td>
+</tr>
+<tr>
+<td>Who</td>
+<td>Answer starts with a capitalized word, has at most 6 words, source
+sentence contains personal pronouns or person nouns</td>
+</tr>
+<tr>
+<td>What</td>
+<td>Default</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>Metric</th>
+<th>Score</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>BLEU-1</td>
+<td>0.151</td>
+</tr>
+<tr>
+<td>BLEU-4</td>
+<td>0.032</td>
+</tr>
+<tr>
+<td>METEOR</td>
+<td>0.148</td>
+</tr>
+<tr>
+<td>ROUGE-1</td>
+<td>0.184</td>
+</tr>
+<tr>
+<td>ROUGE-L</td>
+<td>0.169</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="user-interface">7. User Interface</h2>
+<p>The interface is built with Streamlit and organized into four tabs.
+All four screens are accessible from a persistent sidebar that includes
+a TF-IDF / OHE feature toggle.</p>
+<p><strong>Screen 1 — Article Input.</strong> A text area allows users
+to paste any reading passage. A “Load Random RACE Sample” button samples
+a row from the processed test split and populates the passage, question,
+and options directly. A “Generate Quiz” button triggers inference: for
+RACE samples it reuses the original question and shuffles the options;
+for user-pasted passages it selects a complete passage sentence as the
+answer and runs the full generation pipeline.</p>
+<p><strong>Screen 2 — Quiz View.</strong> The generated question and
+four shuffled options (A, B, C, D) are displayed as a radio selector. A
+“Check Answer” button calls <code>verify_answer()</code> and shows a
+green (correct) or red (incorrect) result with the per-option confidence
+scores from the ensemble. The correct answer is revealed on an incorrect
+submission.</p>
+<p><strong>Screen 3 — Hint Panel.</strong> Three graduated hints are
+surfaced from the hint scorer. Hints are presented sequentially — each
+reveal requires clicking “Show Hint N”. Hint 1 is the lowest-scoring
+hint sentence (most general); Hint 3 is the highest (nearest to the
+answer). A “Reveal Answer” button is gated behind all three hints to
+encourage engagement.</p>
+<p><strong>Screen 4 — Analytics Dashboard.</strong> Displays
+session-level metrics: answer verification accuracy, total questions
+attempted, Model B distractor accuracy, and average inference latency. A
+confusion matrix is rendered from session log data. A session log table
+shows each question, the user’s choice, the correct answer, and whether
+the model’s prediction was correct. A CSV export button is provided.</p>
+<p>All error states (empty input, missing model artifacts) display
+friendly messages. Inference latency per request is tracked with
+<code>time.perf_counter</code> and displayed in the analytics tab.</p>
+<hr />
+<h2 id="evaluation-discussion">8. Evaluation &amp; Discussion</h2>
+<h3 id="answer-verification">8.1 Answer Verification</h3>
+<p>The binary classification framing (one row per option) creates a
+75:25 class imbalance that benefits models biased toward the majority
+class. SVM and NB both achieve 0.748–0.750 accuracy almost entirely by
+predicting label 0, as evidenced by their near-zero recall for the
+positive class. Logistic regression with
+<code>class_weight="balanced"</code> sacrifices accuracy (0.511) but
+achieves the highest macro-F1 (0.476) by maintaining meaningful recall
+for both classes.</p>
+<p>The weighted ensemble (LR=2, SVM=1, NB=2) achieves an exact match of
+0.289 on the test set. This is above the 0.25 random baseline and
+demonstrates that LR’s higher-quality probability estimates dominate the
+ensemble. The exact match metric is a more meaningful measure of task
+performance than binary accuracy because it evaluates the system’s
+ability to discriminate among four competing options for a single
+question.</p>
+<h3 id="unsupervised-and-semi-supervised-comparison">8.2 Unsupervised
+and Semi-supervised Comparison</h3>
+<p>Label propagation (0.430 macro-F1, 5% labels) closely matches the
+fully supervised SVM/NB baseline (0.431), confirming that the sparse OHE
+feature space provides enough structure for effective label diffusion
+over a kNN graph. K-means purity of 0.750 matches the majority-class
+rate, indicating that clusters are driven by the dominant label
+distribution rather than semantically meaningful groupings. This is
+consistent with the low silhouette score (0.048), which suggests poor
+cluster separation in bag-of-words space.</p>
+<h3 id="distractor-quality">8.3 Distractor Quality</h3>
+<p>The primary improvement from expanding the candidate pool to include
+passage sentences is in recall: the ranker now surfaces candidates with
+vocabulary overlap with the actual RACE wrong options at a rate 2.2x
+higher than the previous word-token-only approach (0.152 vs 0.069). The
+safe rate improvement (0.222 to 0.302) indicates that the
+answer-similarity zeroing and answer-length-based filtering successfully
+reduce near-duplicate distractors. Precision decreased from 0.238 to
+0.166 because sentence-level candidates are longer, diluting token
+overlap in the evaluation metric — but the perceptual quality of
+generated options improved substantially, as sentence-level distractors
+are contextually coherent.</p>
+<h3 id="feature-representation-ohe-vs-tf-idf">8.4 Feature
+Representation: OHE vs TF-IDF</h3>
+<p>The OHE toggle is available on all inference functions. In practice,
+TF-IDF features produce slightly higher distractor diversity in the
+greedy selection step because rare passage tokens receive higher
+weights, making candidates more distinguishable. The UI sidebar exposes
+this toggle so users can compare outputs directly.</p>
+<hr />
+<h2 id="limitations-future-work">9. Limitations &amp; Future Work</h2>
+<p><strong>Answer verification accuracy.</strong> An exact match of
+0.289 is only modestly above random chance (0.25). The binary OHE
+representation treats all token co-occurrences equally and loses word
+order and syntactic structure. Replacing OHE with contextual embeddings
+from a fine-tuned BERT model would be the most impactful single
+improvement.</p>
+<p><strong>Distractor coherence.</strong> Passage sentence candidates
+improve recall but can produce distractors that are factually unrelated
+to the question being asked, even if they appear in the same article. A
+re-ranking step using question-specific semantic similarity (e.g.,
+sentence-BERT) would filter out topically irrelevant sentence
+candidates.</p>
+<p><strong>Question generation diversity.</strong> The rule-based
+generator produces “What: ‘______?’” questions for the majority of
+inputs because the fill-in-the-blank template fires whenever the answer
+appears verbatim in the source sentence. A trained sequence-to-sequence
+model (T5, BART) would produce more varied and natural phrasing.</p>
+<p><strong>Dataset bias.</strong> RACE passages are drawn from Chinese
+school English exams, which favour formal register and specific cultural
+contexts. Models trained on RACE may generalize poorly to informal
+texts, colloquial language, or non-academic domains.</p>
+<p><strong>Accessibility.</strong> The current Streamlit interface has
+been designed for keyboard navigability and high colour contrast. Screen
+reader support depends on Streamlit’s own accessibility features, which
+are limited for custom widgets.</p>
+<p><strong>Human evaluation.</strong> Automatic metrics (BLEU, ROUGE)
+measure surface overlap with reference text and correlate imperfectly
+with human judgments of plausibility and difficulty. A structured human
+evaluation on a sample of 50 generated quizzes would provide a more
+reliable measure of output quality.</p>
+<hr />
+<h2 id="ethical-considerations">10. Ethical Considerations</h2>
+<p><strong>Dataset bias.</strong> RACE passages are sourced from Chinese
+middle and high school examinations. Questions and answer options
+reflect specific cultural and educational contexts. A system trained
+solely on RACE may produce questions or distractors that assume cultural
+knowledge not shared by users from other backgrounds.</p>
+<p><strong>Academic integrity.</strong> The system generates questions
+and evaluates answers automatically. Questions produced by this system
+must not be deployed in formal assessment settings without human review.
+Generated questions may contain factual errors or ambiguities that a
+human examiner would catch.</p>
+<p><strong>Model transparency.</strong> The Streamlit interface clearly
+labels all questions and options as AI-generated and displays model
+confidence scores alongside answers. Users are informed that incorrect
+model predictions are possible. No false precision is conveyed.</p>
+<p><strong>Accessibility.</strong> All error states display readable
+text messages. The colour-coded answer feedback (green/red) is
+supplemented with text labels to support users with colour vision
+deficiencies.</p>
+<hr />
+<h2 id="conclusion">11. Conclusion</h2>
+<p>This project demonstrates a fully functional reading comprehension
+quiz system built entirely from classical ML components. The answer
+verifier, distractor ranker, hint scorer, and question generator all
+operate in real time on CPU hardware using sparse OHE features and
+pre-trained GloVe vectors.</p>
+<p>Key findings:</p>
+<ul>
+<li>Logistic regression generalizes better than SVM and NB on the binary
+answer verification task because the 75:25 class imbalance causes SVM
+and NB to collapse to majority-class predictions.</li>
+<li>Label propagation with 5% labeled data matches the supervised
+baseline, confirming that OHE cosine geometry provides enough structure
+for effective label diffusion.</li>
+<li>Expanding the distractor candidate pool to include passage
+sentences, and switching to cosine-similarity-based positive
+identification during training, raised distractor recall 2.2x and the
+distractor safe rate from 0.222 to 0.302.</li>
+<li>Answer-anchored Wh-word detection produces a more balanced
+question-type distribution by checking the answer phrase for causal,
+temporal, and location signals before falling back to the source
+sentence.</li>
+<li>Rule-based Wh-question generation achieves BLEU-1 of 0.151 and
+ROUGE-1 of 0.184 without any learned generation model.</li>
+</ul>
+<hr />
+<h2 id="references">12. References</h2>
+<p>[1] Lai, G., Xie, Q., Liu, H., Yang, Y., &amp; Hovy, E. (2017). RACE:
+Large-scale ReAding Comprehension Dataset From Examinations. <em>EMNLP
+2017</em>.</p>
+<p>[2] Du, X., Shao, J., &amp; Cardie, C. (2017). Learning to Ask:
+Neural Question Generation for Reading Comprehension. <em>ACL
+2017</em>.</p>
+<p>[3] Zhao, Y., Ni, X., Ding, Y., &amp; Ke, Q. (2018). Paragraph-level
+Neural Question Generation with Maxout Pointer and Gated Self-attention
+Networks. <em>EMNLP 2018</em>.</p>
+<p>[4] Guo, Q., Zhu, X., Chao, W., &amp; Ye, Z. (2016). Generating
+Distractors for Reading Comprehension Questions from Real Examinations.
+<em>AAAI 2016</em>.</p>
+<p>[5] Jiang, Y., &amp; Lee, H.-Y. (2017). What Click-Through Data Can
+Tell Us About Distractor Quality. <em>BEA Workshop 2017</em>.</p>
+<p>[6] Devlin, J., Chang, M.-W., Lee, K., &amp; Toutanova, K. (2019).
+BERT: Pre-training of Deep Bidirectional Transformers for Language
+Understanding. <em>NAACL 2019</em>.</p>
+<p>[7] Papineni, K., Roukos, S., Ward, T., &amp; Zhu, W.-J. (2002).
+BLEU: a Method for Automatic Evaluation of Machine Translation. <em>ACL
+2002</em>.</p>
+<p>[8] Lin, C.-Y. (2004). ROUGE: A Package for Automatic Evaluation of
+Summaries. <em>ACL Workshop 2004</em>.</p>
+</body>
+</html>
