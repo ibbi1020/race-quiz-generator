@@ -148,7 +148,7 @@ def build_candidate_features(candidates, correct_answer, article, ohe_vec,
     return np.array(rows, dtype=np.float32)
 
 
-def build_distractor_training_data(df, ohe_vec, wv=None, max_rows=20000, random_state=42):
+def build_distractor_training_data(df, ohe_vec, wv=None, max_rows=70000, random_state=42):
     rng = np.random.default_rng(random_state)
     sample = df.sample(min(max_rows, len(df)), random_state=random_state)
     X_parts, y_parts = [], []
@@ -228,7 +228,7 @@ def build_sentence_features(sentences, question, ohe_vec):
     return np.array(rows, dtype=np.float32)
 
 
-def build_hint_training_data(df, ohe_vec, max_rows=5000, random_state=42):
+def build_hint_training_data(df, ohe_vec, max_rows=70000, random_state=42):
     from src.preprocessing import clean_text
     sample = df.sample(min(max_rows, len(df)), random_state=random_state)
     X_parts, y_parts = [], []
@@ -309,14 +309,14 @@ def run_model_b_training():
         print("Word2Vec not found — downloading glove-wiki-gigaword-100...")
         wv = load_and_save_word2vec(wv_path)
 
-    print("Building distractor ranker training data (20 000 rows)...")
+    print("Building distractor ranker training data (up to 70 000 rows)...")
     X_dist, y_dist = build_distractor_training_data(train_df, ohe_vec, wv=wv)
     print(f"  Samples: {len(y_dist)}, positive rate: {y_dist.mean():.3f}")
     dist_ranker = train_distractor_ranker(X_dist, y_dist)
     joblib.dump(dist_ranker, dist_path)
     print("  distractor_ranker.pkl saved.")
 
-    print("Building hint scorer training data (5 000 rows)...")
+    print("Building hint scorer training data (up to 70 000 rows)...")
     X_hint, y_hint = build_hint_training_data(train_df, ohe_vec)
     print(f"  Samples: {len(y_hint)}")
     hint_scorer = train_hint_scorer(X_hint, y_hint)
