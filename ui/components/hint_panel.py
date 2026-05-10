@@ -1,4 +1,3 @@
-"""Screen 3 — Hint Panel: progressive reveal of 3 hints, then answer."""
 import streamlit as st
 
 

@@ -1,7 +1,3 @@
-"""
-Inference API — four public functions, each accepting a use_tfidf bool flag.
-All models and vectorizers are lazy-loaded on first use.
-"""
 import re
 import numpy as np
 import joblib
@@ -94,25 +90,6 @@ def _tokenize_simple(text):
 # ---------------------------------------------------------------------------
 
 def verify_answer(article, question, options, gold_answer=None, use_tfidf=False):
-    """
-    Verify which option is most likely correct using the soft-vote ensemble.
-
-    Parameters
-    ----------
-    article : str
-    question : str
-    options  : dict mapping label ('A'/'B'/'C'/'D') to option text,
-               or list of 4 strings (treated as A/B/C/D in order)
-    gold_answer : str or None  — 'A','B','C','D' if known
-    use_tfidf   : bool
-
-    Returns
-    -------
-    dict with keys:
-        predicted   — predicted option label ('A'–'D')
-        probabilities — {'A': float, ...}
-        correct     — True/False or None if gold_answer not supplied
-    """
     if isinstance(options, list):
         options = {lbl: txt for lbl, txt in zip(["A", "B", "C", "D"], options)}
 
@@ -141,13 +118,6 @@ def verify_answer(article, question, options, gold_answer=None, use_tfidf=False)
 
 
 def generate_question(article, answer, use_tfidf=False):
-    """
-    Generate a fill-in-the-blank or Wh-question from article centred on answer.
-
-    Returns
-    -------
-    str — generated question
-    """
     from src.model_a_train import generate_question as _gen_q
     vec = _vec(use_tfidf)
     # generate_question in model_a_train uses OHE cosine internally;
@@ -156,13 +126,6 @@ def generate_question(article, answer, use_tfidf=False):
 
 
 def get_distractors(article, question, correct_answer, use_tfidf=False, n=3, diversity_thresh=0.85):
-    """
-    Generate n plausible but incorrect distractors for correct_answer.
-
-    Returns
-    -------
-    list[str] — up to n distractor strings
-    """
     from src.preprocessing import clean_text
     from src.model_b_train import _extract_candidates, build_candidate_features
 
@@ -215,13 +178,6 @@ def get_distractors(article, question, correct_answer, use_tfidf=False, n=3, div
 
 
 def get_hints(article, question, use_tfidf=False, n=3):
-    """
-    Return n hints ordered from general context (hint 1) to near-explicit clue (hint n).
-
-    Returns
-    -------
-    list[str] — hint strings, len <= n
-    """
     from src.model_b_train import build_sentence_features
 
     vec = _vec(use_tfidf)

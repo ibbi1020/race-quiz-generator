@@ -1,4 +1,3 @@
-"""Screen 4 — Analytics Dashboard: model metrics, confusion matrix, session log."""
 import streamlit as st
 import numpy as np
 import json
@@ -94,11 +93,12 @@ def render(use_tfidf: bool):
     if results:
         b = results.get("model_b", {})
         if b:
-            c1, c2, c3, c4 = st.columns(4)
+            c1, c2, c3, c4, c5 = st.columns(5)
             c1.metric("Distractor Precision", f"{b.get('distractor_precision', 0):.4f}")
             c2.metric("Distractor Recall",    f"{b.get('distractor_recall', 0):.4f}")
             c3.metric("Distractor F1",        f"{b.get('distractor_f1', 0):.4f}")
-            c4.metric("Hint R²",              f"{b.get('hint_r2', 0):.4f}")
+            c4.metric("Distractor Accuracy",  f"{b.get('distractor_accuracy', 0):.4f}")
+            c5.metric("Hint R²",              f"{b.get('hint_r2', 0):.4f}")
         else:
             st.info("Model B results not available yet.")
 
@@ -118,7 +118,11 @@ def render(use_tfidf: bool):
             file_name="session_log.csv",
             mime="text/csv",
         )
-        session_acc = sum(1 for r in log if r["user_correct"] == "✓") / len(log)
-        st.metric("Session Accuracy", f"{session_acc:.1%}")
+        session_acc = sum(1 for r in log if r.get("user_correct") is True) / len(log)
+        col_a, col_b = st.columns(2)
+        col_a.metric("Session Accuracy", f"{session_acc:.1%}")
+        latencies = [r["latency_ms"] for r in log if "latency_ms" in r]
+        if latencies:
+            col_b.metric("Avg Inference Latency", f"{np.mean(latencies):.0f} ms")
     else:
         st.info("No questions answered yet this session.")

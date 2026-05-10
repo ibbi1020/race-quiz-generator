@@ -1,0 +1,2 @@
+models/model_a/traditional/label_prop_knn.pkl filter=lfs diff=lfs merge=lfs -text
+models/model_b/traditional/word2vec.model.vectors.npy filter=lfs diff=lfs merge=lfs -text

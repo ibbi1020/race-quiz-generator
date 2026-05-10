@@ -1,10 +1,8 @@
-"""Screen 1 — Article Input: paste text or load a random RACE sample."""
 import streamlit as st
 import random
 
 
 def _get_random_sample():
-    """Load a random row from the RACE test split."""
     import pathlib
     import pandas as pd
     path = pathlib.Path(__file__).parent.parent.parent / "data" / "processed" / "test_df.pkl"
@@ -23,10 +21,6 @@ def _get_random_sample():
 
 
 def render(use_tfidf: bool):
-    """
-    Render Screen 1. Populates st.session_state keys:
-        article, question, options, gold_answer, quiz_ready
-    """
     st.header("Article Input")
 
     col1, col2 = st.columns([3, 1])

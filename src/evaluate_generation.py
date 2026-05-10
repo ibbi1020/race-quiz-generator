@@ -1,12 +1,3 @@
-"""
-Generation-focused evaluation: BLEU, ROUGE, METEOR scores.
-
-Compares our generated text (questions + distractors) against the
-reference RACE text using NLP generation metrics.
-
-Run: python3 -m src.evaluate_generation
-Run with TF-IDF: python3 -m src.evaluate_generation --tfidf
-"""
 import json
 import pathlib
 import numpy as np
@@ -24,7 +15,6 @@ RESULTS_PATH   = str(_PROJECT_ROOT / "models" / "eval_results_generation.json")
 
 
 def _bleu(ref, hyp, weights=(0.25, 0.25, 0.25, 0.25)):
-    """Sentence-level BLEU with smoothing (handles short references)."""
     smooth = SmoothingFunction().method1
     return sentence_bleu([word_tokenize(ref.lower())],
                          word_tokenize(hyp.lower()),
@@ -50,7 +40,6 @@ def _rouge_scores(ref, hyp, scorer):
 # ---------------------------------------------------------------------------
 
 def evaluate_question_generation(test_df, n_samples=300, use_tfidf=False):
-    """Generate questions from articles and compare against RACE reference questions."""
     from src.inference import generate_question
 
     sample = test_df.sample(min(n_samples, len(test_df)), random_state=42)
@@ -94,9 +83,6 @@ def evaluate_question_generation(test_df, n_samples=300, use_tfidf=False):
 # ---------------------------------------------------------------------------
 
 def evaluate_distractor_generation(test_df, n_samples=200, use_tfidf=False):
-    """Generate distractors and compare to the RACE reference wrong options.
-    For each row, score each generated distractor against its best-matching
-    reference distractor (max over the 3 references)."""
     from src.inference import get_distractors
 
     sample = test_df.sample(min(n_samples, len(test_df)), random_state=42)

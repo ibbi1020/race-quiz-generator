@@ -184,9 +184,6 @@ def run_unsupervised_training():
 # ---------------------------------------------------------------------------
 
 def soft_vote_ensemble(models, X):
-    """Weighted predict_proba: LR and NB get 2x weight, SVM gets 1x.
-    SVM's calibrated probabilities are compressed by class imbalance,
-    so equal weighting would suppress the ensemble's class-1 signal."""
     lr_p, svm_p, nb_p = [m.predict_proba(X) for m in models]
     return (2 * lr_p + 1 * svm_p + 2 * nb_p) / 5.0
 
@@ -240,7 +237,6 @@ _WH_GENERIC = {
 
 
 def _detect_wh_word(sentence, answer):
-    """Pick the best Wh-word (Who/What/Where/When/Why) from sentence and answer cues."""
     s = sentence.lower()
     a = answer.lower()
     if any(w in s for w in ["because", "since", "therefore", "in order to", "so that"]):

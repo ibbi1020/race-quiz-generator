@@ -44,7 +44,6 @@ def _split_sentences(text):
 # ---------------------------------------------------------------------------
 
 def _extract_candidates(article):
-    """Return unigram, bigram, and named-entity candidates from article."""
     tokens = _tokenize(article)
     freq = Counter(tokens)
     unigrams = list(freq.keys())
@@ -95,7 +94,6 @@ def _passage_freq(candidate, article_tokens):
 
 def build_candidate_features(candidates, correct_answer, article, ohe_vec,
                               question="", wv=None):
-    """Build (N, 6) feature matrix for distractor candidates."""
     from src.preprocessing import clean_text
     ans_vec = ohe_vec.transform([clean_text(correct_answer)])
     art_tokens = _tokenize(article)
@@ -136,11 +134,6 @@ def build_candidate_features(candidates, correct_answer, article, ohe_vec,
 
 
 def build_distractor_training_data(df, ohe_vec, wv=None, max_rows=20000, random_state=42):
-    """Build (X, y) for distractor ranker.
-
-    Label mismatch fix: tokenise RACE wrong options and use their content
-    words as positives — same distribution as inference-time candidates.
-    """
     rng = np.random.default_rng(random_state)
     sample = df.sample(min(max_rows, len(df)), random_state=random_state)
     X_parts, y_parts = [], []
@@ -202,7 +195,6 @@ def _jaccard_token_overlap(s1, s2):
 
 
 def build_sentence_features(sentences, question, ohe_vec):
-    """Build (N, 4) feature matrix for hint scorer — one row per sentence."""
     from src.preprocessing import clean_text
     q_vec = ohe_vec.transform([clean_text(question)])
     n = len(sentences)
@@ -218,7 +210,6 @@ def build_sentence_features(sentences, question, ohe_vec):
 
 
 def build_hint_training_data(df, ohe_vec, max_rows=5000, random_state=42):
-    """Build (X, y) for hint scorer; y = cosine sim of sentence to correct answer."""
     from src.preprocessing import clean_text
     sample = df.sample(min(max_rows, len(df)), random_state=random_state)
     X_parts, y_parts = [], []
@@ -269,7 +260,6 @@ def load_and_save_word2vec(save_path, model_name="glove-wiki-gigaword-100"):
 # ---------------------------------------------------------------------------
 
 def _backup_pkl(path):
-    """Copy path → <stem>_backup.pkl if it exists. One backup only."""
     import shutil
     p = pathlib.Path(path)
     if p.exists():

@@ -1,4 +1,3 @@
-"""Screen 2 — Quiz View: display generated question and check user's answer."""
 import streamlit as st
 
 
@@ -31,9 +30,12 @@ def render(use_tfidf: bool):
 
         with st.spinner("Verifying…"):
             try:
+                import time
                 from src.inference import verify_answer
+                t0 = time.perf_counter()
                 result = verify_answer(article, question, options,
                                        gold_answer=gold, use_tfidf=use_tfidf)
+                latency_ms = round((time.perf_counter() - t0) * 1000, 1)
             except Exception as exc:
                 st.error(f"Inference error: {exc}")
                 return
@@ -44,11 +46,12 @@ def render(use_tfidf: bool):
         # Log this attempt to session
         log = st.session_state.setdefault("session_log", [])
         log.append({
-            "question":  question,
-            "selected":  user_label,
-            "predicted": predicted,
-            "correct":   gold,
+            "question":     question,
+            "selected":     user_label,
+            "predicted":    predicted,
+            "correct":      gold,
             "user_correct": user_label == gold,
+            "latency_ms":   latency_ms,
         })
         st.session_state["answer_checked"] = True
 

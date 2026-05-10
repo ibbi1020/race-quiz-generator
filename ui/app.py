@@ -1,7 +1,3 @@
-"""
-RACE Reading Comprehension & Quiz Generation System
-Streamlit entry point — run: streamlit run ui/app.py
-"""
 import sys
 import pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).parent.parent))
@@ -22,7 +18,6 @@ st.set_page_config(
 
 @st.cache_resource
 def _preload_vectorizers():
-    """Load both vectorizers at startup so tab switching is instant."""
     import joblib
     ohe   = joblib.load(str(_PROJECT_ROOT / "vectorizers" / "ohe_vectorizer.pkl"))
     tfidf = joblib.load(str(_PROJECT_ROOT / "vectorizers" / "tfidf_vectorizer.pkl"))

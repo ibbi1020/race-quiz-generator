@@ -1,12 +1,8 @@
-# Data and model artifacts — too large for git
+# Large raw and processed data (not tracked)
 data/raw/
 data/processed/
-models/
-vectorizers/
 *.csv
 *.npz
-*.pkl
-*.bin
 
 # Python
 __pycache__/
@@ -21,5 +17,11 @@ notebooks/.ipynb_checkpoints/
 venv/
 .venv/
 
-# PDFs (large binary docs)
+# PDFs (project spec docs — not redistributed)
 *.pdf
+
+# Internal planning docs (not part of submission)
+docs/superpowers/
+
+# Backup pkl files created during retraining
+*_backup.pkl

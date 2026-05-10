@@ -1,8 +1,3 @@
-"""
-Evaluation script — computes all rubric metrics and saves to models/eval_results.json.
-
-Run: python3 -m src.evaluate
-"""
 import json
 import numpy as np
 import scipy.sparse as sp
@@ -102,7 +97,6 @@ def evaluate_model_a_unsupervised():
 # ---------------------------------------------------------------------------
 
 def _token_set(text):
-    """Lowercase unigram token set, stripping punctuation."""
     import re
     _STOP = frozenset(["a","an","the","is","are","was","were","be","been",
                        "to","of","in","and","or","for","with","it","its"])
@@ -111,14 +105,6 @@ def _token_set(text):
 
 
 def evaluate_model_b_distractors(max_rows=500):
-    """
-    Token-level Precision/Recall/F1: compare tokens in top-3 generated
-    distractor candidates against tokens in RACE wrong-option strings.
-    RACE distractors are full sentences; our candidates are short phrases,
-    so token overlap is the appropriate metric (not exact string match).
-    Distractor Accuracy: fraction where none of top-3 tokens overlap > 50%
-    with the correct answer (i.e., we don't accidentally surface the answer).
-    """
     from src.model_b_train import _extract_candidates, build_candidate_features
 
     ohe_vec     = joblib.load(f"{VECTORIZER_DIR}/ohe_vectorizer.pkl")
