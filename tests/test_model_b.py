@@ -97,7 +97,7 @@ def test_jaccard_overlap_zero():
 
 
 def test_build_candidate_features_shape(tmp_path):
-    """build_candidate_features returns (N, 4) array."""
+    """build_candidate_features returns (N, 6) array."""
     from sklearn.feature_extraction.text import CountVectorizer
     from src.model_b_train import build_candidate_features
 
@@ -107,8 +107,42 @@ def test_build_candidate_features_shape(tmp_path):
 
     candidates = ["photosynthesis", "sunlight energy"]
     feats = build_candidate_features(candidates, "plants", corpus[0], vec)
-    assert feats.shape == (2, 4)
+    assert feats.shape == (2, 6)
     assert feats.dtype == np.float32
+
+
+def test_build_candidate_features_wv_sim_defaults_zero():
+    """wv_sim column is 0.0 when wv=None."""
+    from sklearn.feature_extraction.text import CountVectorizer
+    from src.model_b_train import build_candidate_features
+
+    corpus = ["photosynthesis occurs in plants"]
+    vec = CountVectorizer(binary=True)
+    vec.fit(corpus)
+
+    feats = build_candidate_features(["sunlight"], "plants", corpus[0], vec, wv=None)
+    assert feats[0, 4] == 0.0  # wv_sim column
+
+
+def test_build_candidate_features_q_overlap():
+    """q_overlap is nonzero when candidate shares tokens with question."""
+    from sklearn.feature_extraction.text import CountVectorizer
+    from src.model_b_train import build_candidate_features
+
+    corpus = ["photosynthesis occurs in plants using sunlight energy"]
+    vec = CountVectorizer(binary=True)
+    vec.fit(corpus)
+
+    feats = build_candidate_features(
+        ["sunlight", "photosynthesis"],
+        "plants",
+        corpus[0],
+        vec,
+        question="How does sunlight help plants?",
+        wv=None,
+    )
+    # "sunlight" shares a token with question; "photosynthesis" does not
+    assert feats[0, 5] > feats[1, 5]
 
 
 def test_train_distractor_ranker_fits():

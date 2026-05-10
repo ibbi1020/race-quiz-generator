@@ -93,12 +93,22 @@ def _passage_freq(candidate, article_tokens):
     return sum(article_tokens.count(t) for t in cand_tokens) / (len(cand_tokens) * total)
 
 
-def build_candidate_features(candidates, correct_answer, article, ohe_vec):
-    """Build (N, 4) feature matrix for distractor candidates."""
+def build_candidate_features(candidates, correct_answer, article, ohe_vec,
+                              question="", wv=None):
+    """Build (N, 6) feature matrix for distractor candidates."""
     from src.preprocessing import clean_text
     ans_vec = ohe_vec.transform([clean_text(correct_answer)])
     art_tokens = _tokenize(article)
     ans_len = max(len(correct_answer), 1)
+    q_tokens = set(_tokenize(question)) if question else set()
+
+    # Pre-compute answer Word2Vec embedding
+    ans_wv = None
+    if wv is not None:
+        ans_wv_toks = [t for t in _tokenize(correct_answer) if t in wv]
+        if ans_wv_toks:
+            ans_wv = np.mean([wv[t] for t in ans_wv_toks], axis=0)
+
     rows = []
     for cand in candidates:
         cand_vec = ohe_vec.transform([clean_text(cand)])
@@ -106,7 +116,22 @@ def build_candidate_features(candidates, correct_answer, article, ohe_vec):
         char_sim = _char_bigram_jaccard(cand, correct_answer)
         freq = _passage_freq(cand, art_tokens)
         len_ratio = len(cand) / ans_len
-        rows.append([cos_sim, char_sim, freq, len_ratio])
+
+        # wv_sim: Word2Vec cosine similarity to correct answer (sweet spot 0.3–0.7)
+        wv_sim = 0.0
+        if wv is not None and ans_wv is not None:
+            cand_wv_toks = [t for t in _tokenize(cand) if t in wv]
+            if cand_wv_toks:
+                cand_wv = np.mean([wv[t] for t in cand_wv_toks], axis=0)
+                norm = np.linalg.norm(ans_wv) * np.linalg.norm(cand_wv) + 1e-9
+                wv_sim = float(np.dot(ans_wv, cand_wv) / norm)
+
+        # q_overlap: Jaccard token overlap with question
+        cand_tokens = set(_tokenize(cand))
+        union = cand_tokens | q_tokens
+        q_overlap = len(cand_tokens & q_tokens) / len(union) if union else 0.0
+
+        rows.append([cos_sim, char_sim, freq, len_ratio, wv_sim, q_overlap])
     return np.array(rows, dtype=np.float32)
 
 
