@@ -126,7 +126,7 @@ git commit -m "chore: project scaffold, requirements, directory structure"
 - Create: `src/preprocessing.py`
 - Create: `tests/test_preprocessing.py`
 
-- [ ] **Step 1: Write failing tests**
+- [x] **Step 1: Write failing tests**
 
 Create `tests/test_preprocessing.py`:
 
@@ -206,7 +206,7 @@ def test_fit_vectorizers_no_leakage():
     assert vocab_before == vocab_after
 ```
 
-- [ ] **Step 2: Run tests to confirm they fail**
+- [x] **Step 2: Run tests to confirm they fail**
 
 ```bash
 cd /Users/ibraheenfarooq/Uni/AI/Final-Project
@@ -215,7 +215,7 @@ pytest tests/test_preprocessing.py -v 2>&1 | head -20
 
 Expected: `ModuleNotFoundError: No module named 'src.preprocessing'`
 
-- [ ] **Step 3: Implement src/preprocessing.py**
+- [x] **Step 3: Implement src/preprocessing.py**
 
 ```python
 import re
@@ -336,7 +336,7 @@ if __name__ == "__main__":
     run_preprocessing()
 ```
 
-- [ ] **Step 4: Run tests**
+- [x] **Step 4: Run tests**
 
 ```bash
 pytest tests/test_preprocessing.py -v
@@ -344,7 +344,7 @@ pytest tests/test_preprocessing.py -v
 
 Expected: all 9 tests PASS.
 
-- [ ] **Step 5: Run the preprocessing pipeline (takes ~5 min)**
+- [x] **Step 5: Run the preprocessing pipeline (takes ~5 min)**
 
 ```bash
 python3 -m src.preprocessing
@@ -355,7 +355,7 @@ Expected output ends with:
 Done. Train shape: (281464, 15000)
 ```
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add src/preprocessing.py tests/test_preprocessing.py
