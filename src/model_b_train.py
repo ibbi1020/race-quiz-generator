@@ -36,7 +36,9 @@ def _tokenize(text):
 
 
 def _split_sentences(text):
-    return [s.strip() for s in re.split(r"(?<=[.!?])\s+", text) if len(s.strip()) > 10]
+    # Split on: sentence-ending punctuation + whitespace/capital, or bare newlines
+    parts = re.split(r"(?<=[.!?])\s+|(?<=[.!?])(?=[A-Z])|\n+", text)
+    return [s.strip() for s in parts if len(s.strip()) > 10]
 
 
 # ---------------------------------------------------------------------------
@@ -48,7 +50,7 @@ def _extract_candidates(article):
     freq = Counter(tokens)
     unigrams = list(freq.keys())
     bigrams = [f"{tokens[i]} {tokens[i + 1]}" for i in range(len(tokens) - 1)]
-    bigrams_ok = list(set(bigrams))  # freq>=1: keep all unique bigrams
+    bigrams_ok = list(set(bigrams))
 
     # Named entities: runs of 2-3 consecutive capitalised words in raw text
     named = []
@@ -67,10 +69,23 @@ def _extract_candidates(article):
                 else:
                     break
             if len(run) >= 2:
-                named.append(" ".join(run).lower())
+                named.append(" ".join(run))  # preserve original casing
         i += 1
 
-    return list(set(unigrams + bigrams_ok + named))
+    # Passage sentences: provide sentence-level candidates matching the length
+    # and form of real RACE distractor options. Cap at 35 words to exclude
+    # run-on paragraph chunks that appear in some RACE articles.
+    sentences = [s for s in _split_sentences(article) if len(s.split()) <= 35]
+
+    # Deduplicate case-insensitively, preferring original-case entries
+    seen_lower = set()
+    out = []
+    for c in named + sentences + unigrams + bigrams_ok:
+        key = c.lower()
+        if key not in seen_lower:
+            seen_lower.add(key)
+            out.append(c)
+    return out
 
 
 def _char_bigram_jaccard(s1, s2):
@@ -150,20 +165,24 @@ def build_distractor_training_data(df, ohe_vec, wv=None, max_rows=20000, random_
         if not candidates:
             continue
 
-        # Build positive set from wrong-option content words
-        cand_set = set(candidates)
-        pos_cands = []
-        for opt in wrong_opts:
-            opt_tokens = _tokenize(opt)
-            matched = [t for t in opt_tokens if t in cand_set]
-            pos_cands.extend(matched if matched else opt_tokens[:3])
-        pos_cands = [p for p in pos_cands if p and p.lower() != correct.lower()]
+        # Identify positives: candidates with highest OHE cosine similarity to
+        # any real RACE wrong option.  This works for both word-level and
+        # sentence-level candidates because RACE wrong options span both forms.
+        from src.preprocessing import clean_text
+        wrong_matrix = ohe_vec.transform([clean_text(o) for o in wrong_opts])
+        cand_matrix  = ohe_vec.transform([clean_text(c) for c in candidates])
+        sim_matrix   = _cos_sim(wrong_matrix, cand_matrix)  # (n_wrong, n_cands)
+        max_sims     = sim_matrix.max(axis=0)               # (n_cands,)
+
+        pos_mask = max_sims >= 0.12
+        pos_cands = [candidates[i] for i in range(len(candidates)) if pos_mask[i]]
+        neg_cands = [candidates[i] for i in range(len(candidates)) if not pos_mask[i]]
         if not pos_cands:
             continue
 
-        n_neg = min(len(pos_cands) * 4, len(candidates))
-        neg_idx = rng.choice(len(candidates), size=n_neg, replace=False)
-        neg_cands = [candidates[i] for i in neg_idx]
+        n_neg = min(len(pos_cands) * 4, len(neg_cands))
+        neg_idx = rng.choice(len(neg_cands), size=n_neg, replace=False)
+        neg_cands = [neg_cands[i] for i in neg_idx]
 
         all_cands = pos_cands + neg_cands
         labels    = [1] * len(pos_cands) + [0] * len(neg_cands)

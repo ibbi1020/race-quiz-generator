@@ -224,7 +224,8 @@ def run_ensemble_evaluation():
 # ---------------------------------------------------------------------------
 
 def split_into_sentences(text):
-    return [s.strip() for s in _re.split(r"(?<=[.!?])\s+", text) if len(s.strip()) > 10]
+    parts = _re.split(r"(?<=[.!?])\s+|(?<=[.!?])(?=[A-Z])|\n+", text)
+    return [s.strip() for s in parts if len(s.strip()) > 10]
 
 
 _WH_GENERIC = {
@@ -236,24 +237,43 @@ _WH_GENERIC = {
 }
 
 
+_CAUSAL = ["because", "since", "therefore", "in order to", "so that", "due to", "as a result"]
+_TEMPORAL_WORDS = {"year", "years", "month", "months", "day", "days",
+                   "week", "weeks", "ago", "century", "era", "period", "decade"}
+_ARTICLE_START = _re.compile(r'^(The|A|An|It|This|That|To|Be|Get|Make|Have)\b')
+
+
 def _detect_wh_word(sentence, answer):
     s = sentence.lower()
     a = answer.lower()
-    if any(w in s for w in ["because", "since", "therefore", "in order to", "so that"]):
+    a_words = set(a.split())
+
+    # Why: causal keywords in the ANSWER first, then fall back to sentence
+    if any(w in a for w in _CAUSAL) or any(w in s for w in _CAUSAL[:5]):
         return "Why"
-    if (_re.search(r'\b(19|20)\d{2}\b', a)
-            or any(w in a for w in ["year", "month", "day", "week", "ago", "century", "era"])):
+
+    # When: year pattern OR temporal word must appear in the ANSWER
+    if (_re.search(r'\b(19|20)\d{2}\b', a) or a_words & _TEMPORAL_WORDS):
         return "When"
-    if any(w in s for w in ["century", "ago", "period", "era", "during", "timeline"]):
-        return "When"
-    if (any(w in s.split() for w in ["in", "at", "near", "from", "between"])
-            and _re.search(r'[A-Z][a-z]+', answer)):
+
+    # Where: location preposition in the ANSWER + proper noun in answer
+    # Exclude answers that start with an article/abstract word (not a place name)
+    if (not _ARTICLE_START.match(answer)
+            and _re.search(r'\b(in|at|near|from|between)\b', a)
+            and _re.search(r'[A-Z][a-z]', answer)):
         return "Where"
-    if (_re.search(r'^[A-Z][a-z]', answer)
+
+    # Who: short proper-noun answer + person signal in sentence
+    # Exclude article-started answers ("The water...", "The company...")
+    first_word = a_words and a.split()[0] or ""
+    if (not _ARTICLE_START.match(answer)
+            and _re.search(r'^[A-Z][a-z]', answer)
+            and len(answer.split()) <= 6
             and any(w in s for w in ["he", "she", "they", "his", "her", "person",
                                      "people", "student", "teacher", "author",
                                      "man", "woman", "who"])):
         return "Who"
+
     return "What"
 
 

@@ -57,35 +57,51 @@ def render(use_tfidf: bool):
             st.warning("Please enter or load an article first.")
             return
 
+        gold      = st.session_state.get("gold_answer")
+        gold_opts = st.session_state.get("options")
+
+        # If a RACE sample is loaded, reuse its original question and options
+        # directly — RACE options are sentence completions, not standalone
+        # sentences, so regenerating produces nonsensical questions.
+        if gold and gold_opts and st.session_state.get("question"):
+            all_options = list(gold_opts.values())
+            random.shuffle(all_options)
+            correct_text  = gold_opts[gold]
+            correct_label = next(lbl for lbl, txt in zip(["A", "B", "C", "D"], all_options)
+                                 if txt == correct_text)
+            st.session_state["options"]        = {lbl: txt for lbl, txt in zip(["A", "B", "C", "D"], all_options)}
+            st.session_state["gold_answer"]    = correct_label
+            st.session_state["quiz_ready"]     = True
+            st.session_state["hint_level"]     = 0
+            st.session_state["answer_checked"] = False
+            st.success("Quiz ready! Switch to the **Quiz** tab.")
+            return
+
+        # User-pasted article: generate question and distractors from scratch.
+        # Pick a complete passage sentence (8–25 words) as the correct answer
+        # so the question generator has a self-contained statement to work with.
         with st.spinner("Generating question and distractors…"):
             try:
                 from src.inference import generate_question, get_distractors
+                from src.model_b_train import _split_sentences
 
-                # Use RACE gold answer if loaded from sample, else pick most frequent word
-                gold = st.session_state.get("gold_answer")
-                gold_opts = st.session_state.get("options")
-
-                if gold and gold_opts:
-                    correct_text = gold_opts[gold]
-                else:
-                    # Fallback: pick a content word from the passage
-                    import re
-                    words = [w for w in re.sub(r"[^a-zA-Z ]", " ", art).split() if len(w) > 4]
-                    correct_text = words[len(words) // 2] if words else "it"
-                    gold = "A"
+                sentences = _split_sentences(art)
+                candidates = [s for s in sentences if 8 <= len(s.split()) <= 25]
+                if not candidates:
+                    candidates = sentences
+                correct_text = candidates[len(candidates) // 2] if candidates else art[:80]
 
                 question    = generate_question(art, correct_text, use_tfidf=use_tfidf)
                 distractors = get_distractors(art, question, correct_text, use_tfidf=use_tfidf, n=3)
 
-                # Pad distractors if fewer than 3 returned
                 fallbacks = ["None of the above", "Cannot be determined", "All of the above"]
                 while len(distractors) < 3:
                     distractors.append(fallbacks[len(distractors)])
 
                 all_options = [correct_text] + distractors[:3]
                 random.shuffle(all_options)
-                correct_label = [lbl for lbl, txt in zip(["A", "B", "C", "D"], all_options)
-                                 if txt == correct_text][0]
+                correct_label = next(lbl for lbl, txt in zip(["A", "B", "C", "D"], all_options)
+                                     if txt == correct_text)
 
                 st.session_state["question"]       = question
                 st.session_state["options"]        = {lbl: txt for lbl, txt in zip(["A", "B", "C", "D"], all_options)}

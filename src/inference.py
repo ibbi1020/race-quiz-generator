@@ -136,6 +136,22 @@ def get_distractors(article, question, correct_answer, use_tfidf=False, n=3, div
     candidates = _extract_candidates(article)
     candidates = [c for c in candidates if c.lower() != correct_answer.lower()]
 
+    ans_words = correct_answer.split()
+    if len(ans_words) > 5:
+        # Long answer: force sentence-level candidates so the ranker can't
+        # waste picks on single-word or bigram fragments.
+        sent_cands = [c for c in candidates if len(c.split()) >= 5]
+        if len(sent_cands) >= n:
+            candidates = sent_cands
+    elif len(ans_words) <= 3 and ans_words[0][0].isupper():
+        # Proper-noun answer: prefer named-entity candidates, cap at 6 words.
+        cap_cands = [c for c in candidates if c[0].isupper() and len(c.split()) <= 6]
+        if len(cap_cands) >= n:
+            candidates = cap_cands
+    else:
+        # Short lowercase answer: word/short-phrase candidates only.
+        candidates = [c for c in candidates if len(c.split()) <= 6]
+
     # Augment with Word2Vec neighbours not already in article
     wv = _wv()
     if wv is not None:
@@ -158,23 +174,40 @@ def get_distractors(article, question, correct_answer, use_tfidf=False, n=3, div
                                       question=question, wv=_wv())
     scores = ranker.predict_proba(feats)[:, 1]
 
+    # Zero out candidates whose OHE cosine to the correct answer is >= 0.9.
+    # feats[:, 0] is the cos_sim feature computed inside build_candidate_features.
+    # This catches near-duplicate bigrams like "hotel sahrai" when the answer is
+    # "The Hotel Sahrai." — same tokens, cos_sim = 1.0, but string != answer.
+    scores[feats[:, 0] >= 0.9] = 0.0
+
     # Greedy diverse selection
     order = np.argsort(scores)[::-1]
     selected = []
     for idx in order:
+        if scores[idx] == 0.0:
+            break
         cand = candidates[idx]
         cand_vec = vec.transform([clean_text(cand)])
-        # Reject if too similar to already selected distractors
         too_similar = any(
             _cos_sim(cand_vec, vec.transform([clean_text(s)]))[0, 0] >= diversity_thresh
             for s in selected
         )
         if not too_similar:
-            selected.append(cand)
+            selected.append(_fix_distractor_case(cand))
         if len(selected) >= n:
             break
 
     return selected
+
+
+def _fix_distractor_case(cand):
+    # All-lowercase short phrases are extracted tokens — restore readable casing.
+    # Sentences already have mixed case and are left as-is.
+    if cand == cand.lower() and len(cand.split()) <= 5:
+        return cand.title()
+    if cand and cand[0].islower():
+        return cand[0].upper() + cand[1:]
+    return cand
 
 
 def get_hints(article, question, use_tfidf=False, n=3):
